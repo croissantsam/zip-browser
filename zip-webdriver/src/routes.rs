@@ -51,6 +51,7 @@ impl WebDriver {
             (Method::Post, ["session", id, "window"]) => self.switch_window(id, &request.body),
             (Method::Post, ["session", id, "window", "new"]) => self.new_window(id),
             (Method::Delete, ["session", id, "window"]) => self.close_window(id),
+            (Method::Delete, ["session", id, "actions"]) => self.release_actions(id),
             (Method::Post, ["session", id, "timeouts"]) => self.set_timeouts(id, &request.body),
             (Method::Get, ["session", id, "timeouts"]) => self.get_timeouts(id),
             (Method::Post, ["session", id, "execute", "sync"]) => {
@@ -130,6 +131,11 @@ impl WebDriver {
 
     fn source(&self, id: &str) -> Result<Value, WebDriverError> {
         Ok(json!({ "value": self.session(id)?.current_page()?.source() }))
+    }
+
+    fn release_actions(&self, id: &str) -> Result<Value, WebDriverError> {
+        self.session(id)?;
+        Ok(json!({ "value": null }))
     }
 
     fn set_timeouts(&mut self, id: &str, body: &[u8]) -> Result<Value, WebDriverError> {

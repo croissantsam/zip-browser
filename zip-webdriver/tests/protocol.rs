@@ -286,6 +286,21 @@ fn new_session(addr: std::net::SocketAddr) -> String {
 }
 
 #[test]
+fn actions_can_be_released() {
+    let server = RunningServer::start("127.0.0.1:0").expect("start");
+    let session_id = new_session(server.local_addr());
+    let response = request(
+        server.local_addr(),
+        "DELETE",
+        &format!("/session/{session_id}/actions"),
+        None,
+    );
+
+    assert_eq!(response.status, 200);
+    assert_eq!(response.body["value"], Value::Null);
+}
+
+#[test]
 fn timeouts_can_be_set_and_read() {
     let server = RunningServer::start("127.0.0.1:0").expect("start");
     let session_id = new_session(server.local_addr());

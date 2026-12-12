@@ -52,16 +52,17 @@ impl Page {
         }
     }
 
-    /// Parses `html` as the page document.
+    /// Replaces the document with `source` and parses it.
     ///
     /// The URL and history do not change: loading a document is not a
-    /// navigation. The title comes from the first `title` element. A new
-    /// document also drops the old JavaScript realm.
-    pub fn load(&mut self, html: &str) {
+    /// navigation. The title comes from the first `title` element, and the old
+    /// JavaScript realm is dropped with the old document.
+    pub fn load_html(&mut self, source: &str) {
+        let document = zip_html::parse(source);
+        self.title = document.title();
         self.source.clear();
-        self.source.push_str(html);
-        self.document = zip_html::parse(html);
-        self.title = self.document.title();
+        self.source.push_str(source);
+        self.document = document;
         self.js = None;
     }
 
@@ -142,7 +143,7 @@ impl Page {
     /// the source the page already holds.
     pub fn reload(&mut self) {
         let source = std::mem::take(&mut self.source);
-        self.load(&source);
+        self.load_html(&source);
     }
 
     fn show(&mut self, url: &str) {
@@ -262,7 +263,7 @@ mod tests {
     #[test]
     fn load_sets_the_title_and_document() {
         let mut page = Page::new();
-        page.load("<title>Home</title><p id=x>Hello</p>");
+        page.load_html("<title>Home</title><p id=x>Hello</p>");
 
         assert_eq!(page.title(), "Home");
         assert!(page.document().get_element_by_id("x").is_some());
@@ -271,7 +272,7 @@ mod tests {
     #[test]
     fn scripts_see_the_loaded_document() {
         let mut page = Page::new();
-        page.load("<p id=greeting>Hello</p>");
+        page.load_html("<p id=greeting>Hello</p>");
 
         let value = page
             .execute_script("document.getElementById('greeting').textContent")

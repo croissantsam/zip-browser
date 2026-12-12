@@ -19,10 +19,11 @@ layout, or draw.
 ## Current state
 
 `Page` stores URL, title, source, the parsed DOM and an optional `zip-js`
-runtime. `load_html` parses a string and runs inline scripts in tree order;
-`navigate` resets the document and drops the old JavaScript world because
-networking is not implemented yet. `evaluate` runs one script and creates the
-isolate on first use. Styling and layout arrive in later milestones. Keep the
+runtime. `load` parses a string and drops the old JavaScript world;
+`execute_script` runs one classic script and creates the isolate on first use;
+`navigate` resets the document and drops the old world because networking is
+not implemented yet. The `document` binding has `title` and `getElementById`
+only; there is no `window` global and no DOM mutation API yet. Styling and layout arrive in later milestones. Keep the
 page API small and honest; do not return fake results for features that do not
 exist.
 

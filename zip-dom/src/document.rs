@@ -2,6 +2,7 @@
 
 use zip_base::{Arena, AtomStore};
 
+use crate::error::DomError;
 use crate::node::{Attribute, Element, Node, NodeData, NodeId};
 
 /// A document tree.
@@ -27,7 +28,14 @@ impl Document {
         }
     }
 
-    /// Returns the document root.
+    /// Returns the document node: the root of the tree.
+    ///
+    /// [`Document::root`] is the same node under a shorter name.
+    pub fn document_node(&self) -> NodeId {
+        self.root
+    }
+
+    /// Returns the document node.
     pub fn root(&self) -> NodeId {
         self.root
     }
@@ -63,17 +71,30 @@ impl Document {
     }
 
     /// Appends `child` as the last child of `parent`.
-    pub fn append_child(&mut self, parent: NodeId, child: NodeId) {
+    ///
+    /// Rejects handles this document does not own and a node that would become
+    /// its own child.
+    pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> Result<(), DomError> {
+        if parent == child {
+            return Err(DomError::SelfAppend);
+        }
+        if self.nodes.get(parent).is_none() || self.nodes.get(child).is_none() {
+            return Err(DomError::UnknownNode);
+        }
         if let Some(node) = self.nodes.get_mut(child) {
             node.set_parent(Some(parent));
         }
         if let Some(node) = self.nodes.get_mut(parent) {
             node.children_mut().push(child);
         }
+        Ok(())
     }
 
     /// Appends text to `parent`, merging it with a trailing text node.
-    pub fn append_text(&mut self, parent: NodeId, text: &str) {
+    pub fn append_text(&mut self, parent: NodeId, text: &str) -> Result<(), DomError> {
+        if self.nodes.get(parent).is_none() {
+            return Err(DomError::UnknownNode);
+        }
         let last = self
             .nodes
             .get(parent)
@@ -81,36 +102,47 @@ impl Document {
         if let Some(last) = last {
             if let Some(existing) = self.nodes.get_mut(last).and_then(Node::text_mut) {
                 existing.push_str(text);
-                return;
+                return Ok(());
             }
         }
         let child = self.create_text(text);
-        self.append_child(parent, child);
+        self.append_child(parent, child)
     }
 
     /// Adds an attribute to an element, replacing an attribute of that name.
-    pub fn set_attribute(&mut self, id: NodeId, name: &str, value: &str) {
+    pub fn set_attribute(&mut self, id: NodeId, name: &str, value: &str) -> Result<(), DomError> {
         let name = self.atoms.intern(name);
+        if self.nodes.get(id).is_none() {
+            return Err(DomError::UnknownNode);
+        }
         let Some(element) = self.nodes.get_mut(id).and_then(Node::element_mut) else {
-            return;
+            return Err(DomError::NotAnElement);
         };
         for attribute in element.attributes_mut() {
             if attribute.name == name {
                 attribute.value.clear();
                 attribute.value.push_str(value);
-                return;
+                return Ok(());
             }
         }
         element.attributes_mut().push(Attribute {
             name,
             value: value.to_owned(),
         });
+        Ok(())
     }
 
     /// Returns the tag name of `id`, or `None` for text and document nodes.
     pub fn tag_name(&self, id: NodeId) -> Option<&str> {
         let atom = self.nodes.get(id)?.element()?.name();
         Some(self.atoms.resolve(atom))
+    }
+
+    /// Returns the tag name of `id`.
+    ///
+    /// Same as [`Document::tag_name`]; the script bindings use this name.
+    pub fn element_name(&self, id: NodeId) -> Option<&str> {
+        self.tag_name(id)
     }
 
     /// Returns the value of the attribute `name` on element `id`.
@@ -214,9 +246,9 @@ mod tests {
         let mut document = Document::new();
         let root = document.root();
         let body = document.create_element("body");
-        document.append_child(root, body);
+        document.append_child(root, body).expect("append body");
         let text = document.create_text("hello");
-        document.append_child(body, text);
+        document.append_child(body, text).expect("append text");
 
         let node = document.node(body).expect("body");
         assert_eq!(node.children().len(), 1);
@@ -228,8 +260,8 @@ mod tests {
     fn trailing_text_is_merged() {
         let mut document = Document::new();
         let root = document.root();
-        document.append_text(root, "a");
-        document.append_text(root, "b");
+        document.append_text(root, "a").expect("append a");
+        document.append_text(root, "b").expect("append b");
 
         assert_eq!(document.len(), 2);
         assert_eq!(document.text_content(root), "ab");
@@ -240,10 +272,10 @@ mod tests {
         let mut document = Document::new();
         let root = document.root();
         let div = document.create_element("div");
-        document.append_child(root, div);
-        document.set_attribute(div, "class", "one");
-        document.set_attribute(div, "id", "main");
-        document.set_attribute(div, "class", "two");
+        document.append_child(root, div).expect("append div");
+        document.set_attribute(div, "class", "one").expect("class");
+        document.set_attribute(div, "id", "main").expect("id");
+        document.set_attribute(div, "class", "two").expect("class");
 
         assert_eq!(document.attribute(div, "class"), Some("two"));
         assert_eq!(document.attribute(div, "id"), Some("main"));
@@ -258,9 +290,9 @@ mod tests {
         let root = document.root();
         let head = document.create_element("head");
         let title = document.create_element("title");
-        document.append_child(root, head);
-        document.append_child(head, title);
-        document.append_text(title, "  Zip  ");
+        document.append_child(root, head).expect("append head");
+        document.append_child(head, title).expect("append title");
+        document.append_text(title, "  Zip  ").expect("append text");
 
         assert_eq!(document.find_first("head"), Some(head));
         assert_eq!(document.find_first("title"), Some(title));
@@ -274,10 +306,10 @@ mod tests {
         let root = document.root();
         let outer = document.create_element("div");
         let inner = document.create_element("p");
-        document.append_child(root, outer);
-        document.append_child(outer, inner);
-        document.set_attribute(outer, "id", "main");
-        document.set_attribute(inner, "id", "main");
+        document.append_child(root, outer).expect("append div");
+        document.append_child(outer, inner).expect("append p");
+        document.set_attribute(outer, "id", "main").expect("id");
+        document.set_attribute(inner, "id", "main").expect("id");
 
         assert_eq!(document.get_element_by_id("main"), Some(outer));
         assert_eq!(document.get_element_by_id("missing"), None);
@@ -290,11 +322,11 @@ mod tests {
         let root = document.root();
         let outer = document.create_element("div");
         let inner = document.create_element("p");
-        document.append_child(root, outer);
-        document.append_child(outer, inner);
-        document.append_text(inner, "in");
+        document.append_child(root, outer).expect("append div");
+        document.append_child(outer, inner).expect("append p");
+        document.append_text(inner, "in").expect("append text");
         let tail = document.create_text("out");
-        document.append_child(outer, tail);
+        document.append_child(outer, tail).expect("append text");
 
         assert_eq!(document.text_content(outer), "inout");
     }

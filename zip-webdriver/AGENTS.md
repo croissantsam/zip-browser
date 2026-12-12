@@ -24,8 +24,27 @@ into engine calls and must not implement browser behavior itself.
 Window commands: `GET /window`, `GET /window/handles`,
 `POST /window` (switch), `POST /window/new`, `DELETE /window`.
 
-Element, script, rect and screenshot commands are not implemented.
-The next stop in a wptrunner run is `POST /session/{id}/execute/sync`.
+Timeouts: `POST|GET /session/{id}/timeouts`. Actions release:
+`DELETE /session/{id}/actions` (no pointer state to release, returns null).
+
+Scripts: `POST /session/{id}/execute/sync` and
+`POST /session/{id}/execute/async`.
+
+Element, rect and screenshot commands are not implemented.
+
+## Scripts
+
+- The script runs in the current window's page through `zip-js`. The
+  `document` binding has `title` and `getElementById` only.
+- Arguments are inlined as JSON. The result is serialized in the page with
+  `JSON.stringify`, so only JSON values cross the wire.
+- An async script must call its callback during the script. Zip has no event
+  loop, so a callback saved for later throws `async script did not call its
+  callback`.
+- A script error is `500 javascript error` with the V8 message.
+- A new document drops the page's JavaScript realm.
+- `wptrunner` now stops in `execute/async` when `testharness.js` reads
+  `window`: the page has no `window` global yet.
 
 ## Windows
 

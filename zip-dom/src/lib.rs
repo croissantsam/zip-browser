@@ -5,7 +5,9 @@
 //! nodes and never keep a second copy of the tree.
 
 mod document;
+mod error;
 mod node;
 
 pub use document::Document;
+pub use error::DomError;
 pub use node::{Attribute, Element, Node, NodeData, NodeId};

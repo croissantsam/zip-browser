@@ -77,7 +77,8 @@ impl TreeBuilder {
             return;
         }
         let parent = self.current();
-        self.document.append_text(parent, &decoded);
+        // `parent` is a live node of this document, so this cannot fail.
+        let _ = self.document.append_text(parent, &decoded);
     }
 
     fn start_tag(
@@ -116,7 +117,8 @@ impl TreeBuilder {
 
         let element = self.document.create_element(name);
         self.set_attributes(element, attributes);
-        self.document.append_child(parent, element);
+        // `parent` is a live node of this document, so this cannot fail.
+        let _ = self.document.append_child(parent, element);
 
         if !self_closing && !VOID_ELEMENTS.contains(&name) {
             self.stack.push(element);
@@ -126,7 +128,8 @@ impl TreeBuilder {
     fn set_attributes(&mut self, id: NodeId, attributes: &[(Cow<'_, str>, Cow<'_, str>)]) {
         for (name, value) in attributes {
             let value = entities::decode(value);
-            self.document.set_attribute(id, name, &value);
+            // `id` is an element of this document, so this cannot fail.
+            let _ = self.document.set_attribute(id, name, &value);
         }
     }
 
@@ -176,9 +179,10 @@ impl TreeBuilder {
         if let Some(html) = self.html {
             return html;
         }
-        let root = self.document.root();
+        let root = self.document.document_node();
         let html = self.document.create_element("html");
-        self.document.append_child(root, html);
+        // The root node always exists, so this cannot fail.
+        let _ = self.document.append_child(root, html);
         self.html = Some(html);
         self.stack = vec![root, html];
         html
@@ -190,7 +194,8 @@ impl TreeBuilder {
             Some(head) => head,
             None => {
                 let head = self.document.create_element("head");
-                self.document.append_child(html, head);
+                // `html` was just created, so this cannot fail.
+                let _ = self.document.append_child(html, head);
                 self.head = Some(head);
                 head
             }
@@ -212,7 +217,8 @@ impl TreeBuilder {
         self.close_head();
 
         let body = self.document.create_element("body");
-        self.document.append_child(html, body);
+        // `html` was just created, so this cannot fail.
+        let _ = self.document.append_child(html, body);
         self.body = Some(body);
         self.stack.push(body);
         body

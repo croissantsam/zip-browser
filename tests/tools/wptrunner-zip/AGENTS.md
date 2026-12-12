@@ -12,10 +12,12 @@ It does not implement browser behavior.
 - The server binary comes from `--binary` or `target/debug/zip`.
 - Only `testharness` is registered until the testdriver and rendering
   protocols exist. Do not register reftest/crashtest early.
-- The testharness executor first calls WebDriver window commands, then
-  `execute/sync` to load `runner.js`. Zip implements the window commands but
-  not script execution yet, so a run stops at `execute/sync` with no test
-  result. That is expected; do not fake script execution.
+- The testharness executor calls WebDriver window commands, timeouts and
+  `DELETE /actions`, then `execute/sync` to load `runner.js` and
+  `execute/async` to load `testharness.js`.
+- A run stops in `execute/async` with `ReferenceError: window is not defined`
+  because the page has no `window` global yet. That is expected; do not fake
+  script results.
 - Ports come from wptrunner's free-port helper; do not hardcode one.
 
 ## Testing
