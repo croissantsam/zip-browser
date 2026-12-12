@@ -1,0 +1,21 @@
+[package]
+name = "zip-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "zip_ffi"
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+zip-engine = { path = "../zip-engine" }
+
+# Boundary crate: this crate is the C ABI, so it must dereference C pointers.
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.clippy]
+all = "warn"

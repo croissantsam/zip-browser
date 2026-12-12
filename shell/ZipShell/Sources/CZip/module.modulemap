@@ -1,0 +1,4 @@
+module CZip [system] {
+    header "zip.h"
+    export *
+}

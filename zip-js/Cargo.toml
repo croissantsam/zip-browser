@@ -1,0 +1,19 @@
+[package]
+name = "zip-js"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+v8 = "158.1.0"
+zip-dom = { path = "../zip-dom" }
+
+# Runtime integration crate: V8 callbacks receive raw pointers that the
+# runtime owns for the duration of one script evaluation.
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.clippy]
+all = "warn"

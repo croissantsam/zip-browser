@@ -1,0 +1,15 @@
+[package]
+name = "zip-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+zip-dom = { path = "../zip-dom" }
+zip-html = { path = "../zip-html" }
+zip-js = { path = "../zip-js" }
+
+[lints]
+workspace = true

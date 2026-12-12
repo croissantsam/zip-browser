@@ -1,0 +1,17 @@
+[package]
+name = "zip-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "zip"
+path = "src/main.rs"
+
+[dependencies]
+zip-webdriver = { path = "../zip-webdriver" }
+
+[lints]
+workspace = true

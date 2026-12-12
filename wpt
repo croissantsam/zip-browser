@@ -1,0 +1,30 @@
+#!/bin/sh
+# Runs the pinned Web Platform Tests checkout with the Zip product installed.
+# Usage: ./wpt run zip [test paths]
+
+set -eu
+
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+wpt_root="$root/tests/wpt"
+plugin="$root/tests/tools/wptrunner-zip"
+venv="$wpt_root/_venv3"
+
+if [ ! -x "$venv/bin/python" ]; then
+    if [ -n "${ZIP_WPT_PYTHON:-}" ]; then
+        python=$ZIP_WPT_PYTHON
+    elif command -v python3.12 >/dev/null 2>&1; then
+        python=python3.12
+    else
+        python=python3
+    fi
+    "$python" -m venv "$venv"
+fi
+
+if ! "$venv/bin/python" -c \
+    'import importlib.metadata; importlib.metadata.distribution("wptrunner-zip")' \
+    >/dev/null 2>&1; then
+    "$venv/bin/python" -m pip install --quiet --editable "$plugin"
+fi
+
+cd "$wpt_root"
+exec "$venv/bin/python" ./wpt --venv "$venv" "$@"
